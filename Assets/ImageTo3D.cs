@@ -1,13 +1,15 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.UI;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
 
-// Scan any 2D picture with the camera and turn it into a clear 3D pop-out in AR.
-// The picture stays flat and sharp. People, animals and objects in it rise towards you.
+// Scan any 2D picture with the camera. The person, animal or object in it is cut out,
+// becomes a rounded 3D figure, and stands up on the picture.
 public class ImageTo3D : MonoBehaviour
 {
     [Header("AR (drag from the Hierarchy)")]
@@ -19,55 +21,104 @@ public class ImageTo3D : MonoBehaviour
 
     [Header("3D settings")]
     [Range(0.3f, 1f)] public float cropSize = 0.7f;      // part of the screen that is scanned (centre square)
-    [Range(0.02f, 0.4f)] public float popOut = 0.08f;    // how far subjects rise, compared to the picture width
-    [Range(0.02f, 0.2f)] public float roundness = 0.07f; // how wide the rounded edge of a subject is
-    [Range(64, 255)] public int detail = 240;            // more = smoother outlines, slower
+    [Range(0.02f, 0.4f)] public float popOut = 0.08f;    // how thick the figure is, compared to the picture width
+    [Range(0.02f, 0.2f)] public float roundness = 0.07f; // how wide the rounded edge of the figure is
+    [Range(64, 255)] public int detail = 240;            // more = more detailed shape, slower
+    [Range(0.5f, 4f)] public float figureScale = 1.5f;   // 1 = same size as in the picture
+    [Range(0f, 4f)] public float standUpSeconds = 1.2f;  // how long it takes to stand up
 
     GameObject current;
     bool busy;
     static readonly List<ARRaycastHit> hits = new List<ARRaycastHit>();
 
     // Connect this to the Scan button's On Click ()
+    // First tap: scan. Next tap: remove the figure, ready for a new scan.
     public void OnScanButton()
     {
-        if (!busy) StartCoroutine(CaptureAndBuild());
+        if (busy) return;
+        if (current)
+        {
+            RemoveCurrent();
+            ShowScanSquare(true);
+        }
+        else StartCoroutine(CaptureAndBuild());
     }
 
     IEnumerator CaptureAndBuild()
     {
         busy = true;
 
-        // 1. Hide the buttons and the old 3D picture so they are not in the photo
+        // 1. Hide the buttons so they are not in the photo
         if (uiRoot) uiRoot.SetActive(false);
-        if (current) current.SetActive(false);
         yield return new WaitForEndOfFrame();
 
         // 2. Take the photo, and remember where the picture is right now
         Texture2D screen = ScreenCapture.CaptureScreenshotAsTexture();
-        FindPicture(out Vector3 position, out Quaternion rotation, out float width);
+        FindPicture(out Vector3 position, out Vector3 normal, out Vector3 top, out float width);
         if (uiRoot) uiRoot.SetActive(true);
+        ShowScanSquare(false);
 
         // 3. Keep only the centre square
         Texture2D picture = CropCenterSquare(screen, cropSize);
         Destroy(screen);
         yield return null;
 
-        // 4. Build the 3D picture on top of the real one
-        RemoveCurrent();
-        current = Build(picture, width);
-        current.transform.SetPositionAndRotation(position, rotation);
+        // 4. Build the figure and let it stand up
+        current = Build(picture, width, out Vector3 feet);
+        yield return StandUp(current.transform, position, normal, top, feet, width);
         busy = false;
+    }
+
+    // The square is only shown while aiming, so it does not cover the figure
+    void ShowScanSquare(bool aiming)
+    {
+        if (!uiRoot) return;
+        foreach (Image image in uiRoot.GetComponentsInChildren<Image>(true))
+            if (!image.GetComponentInParent<Button>(true)) image.enabled = aiming;
+        foreach (TMP_Text text in uiRoot.GetComponentsInChildren<TMP_Text>(true))
+            if (text.GetComponentInParent<Button>(true)) text.text = aiming ? "SCAN" : "NEW SCAN";
+    }
+
+    // Starts lying on the picture, then rises around its feet
+    IEnumerator StandUp(Transform figure, Vector3 position, Vector3 normal, Vector3 top, Vector3 feet, float width)
+    {
+        Quaternion lying = Quaternion.LookRotation(top, normal);
+        Quaternion standing = lying;
+        Vector3 start = position + lying * feet;
+        Vector3 end = start;
+
+        if (normal.y > 0.5f)
+        {
+            // On a table or book: stand straight up, facing the bottom of the picture
+            Vector3 face = Vector3.ProjectOnPlane(-top, Vector3.up).normalized;
+            standing = Quaternion.LookRotation(Vector3.up, face);
+        }
+        else
+        {
+            // On a wall it is upright already: move it out so its back is not in the wall
+            end += normal * (width * popOut * figureScale + 0.005f);
+        }
+
+        for (float t = 0f; t < 1f; t += Time.deltaTime / Mathf.Max(0.01f, standUpSeconds))
+        {
+            float k = Mathf.SmoothStep(0f, 1f, t);
+            figure.SetPositionAndRotation(Vector3.Lerp(start, end, k), Quaternion.Slerp(lying, standing, k));
+            figure.localScale = Vector3.one * Mathf.Lerp(1f, figureScale, k);
+            yield return null;
+        }
+        figure.SetPositionAndRotation(end, standing);
+        figure.localScale = Vector3.one * figureScale;
     }
 
     // ---------- Where the picture is ----------
 
-    void FindPicture(out Vector3 position, out Quaternion rotation, out float width)
+    void FindPicture(out Vector3 position, out Vector3 normal, out Vector3 top, out float width)
     {
         Transform cam = arCamera.transform;
 
         // If no wall or table is found: 50 cm in front, facing the user
         position = cam.position + cam.forward * 0.5f;
-        Vector3 normal = -cam.forward;
+        normal = -cam.forward;
 
         var screenCenter = new Vector2(Screen.width / 2f, Screen.height / 2f);
         if (raycastManager && raycastManager.Raycast(screenCenter, hits,
@@ -90,8 +141,7 @@ public class ImageTo3D : MonoBehaviour
         }
 
         // Top of the picture = top of the phone screen
-        Vector3 top = Vector3.ProjectOnPlane(cam.up, normal);
-        rotation = Quaternion.LookRotation(top.normalized, normal);
+        top = Vector3.ProjectOnPlane(cam.up, normal).normalized;
 
         // Same size as the real picture seen in the square
         float distance = Vector3.Dot(position - cam.position, cam.forward);
@@ -108,7 +158,9 @@ public class ImageTo3D : MonoBehaviour
     {
         int side = CropSide(src.width, src.height, fraction);
         var dst = new Texture2D(side, side, TextureFormat.RGBA32, true);
-        dst.SetPixels(src.GetPixels((src.width - side) / 2, (src.height - side) / 2, side, side));
+        Color[] pixels = src.GetPixels((src.width - side) / 2, (src.height - side) / 2, side, side);
+        for (int k = 0; k < pixels.Length; k++) pixels[k].a = 1f;   // a = 1: visible
+        dst.SetPixels(pixels);
         dst.Apply(true);
         dst.wrapMode = TextureWrapMode.Clamp;
         dst.filterMode = FilterMode.Trilinear;
@@ -116,46 +168,46 @@ public class ImageTo3D : MonoBehaviour
         return dst;
     }
 
-    // ---------- Building the 3D picture ----------
+    // ---------- Building the figure ----------
 
-    GameObject Build(Texture2D picture, float width)
+    // feet = where the figure touches the ground, measured from the middle of the picture
+    GameObject Build(Texture2D picture, float width, out Vector3 feet)
     {
         int n = detail;
-        float[] height = SubjectHeights(picture, n) ?? SoftHeights(picture, n);
-        Mesh mesh = MakeMesh(height, n, width, width * popOut);
+        float[] height = SubjectHeights(picture, n) ?? BoardHeights(n);
 
-        Shader shader = Resources.Load<Shader>("ScanTo3DPicture");
-        var root = new GameObject("Picture3D");
-        root.AddComponent<MeshFilter>().sharedMesh = mesh;
-        root.AddComponent<MeshRenderer>().sharedMaterial = new Material(shader) { mainTexture = picture };
+        // The feet are at the lowest point, in the middle of the figure
+        int left = n, right = 0, bottom = n;
+        for (int j = 0; j < n; j++)
+        for (int i = 0; i < n; i++)
+        {
+            if (height[j * n + i] <= 0f) continue;
+            left = Mathf.Min(left, i);
+            right = Mathf.Max(right, i);
+            bottom = Mathf.Min(bottom, j);
+        }
+        feet = new Vector3(((left + right) * 0.5f / (n - 1) - 0.5f) * width, 0f, (bottom / (n - 1f) - 0.5f) * width);
 
-        // A thin white frame behind it
-        float thickness = width * 0.02f;
-        GameObject back = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        back.name = "Frame";
-        Destroy(back.GetComponent<Collider>());
-        back.transform.SetParent(root.transform, false);
-        back.transform.localScale = new Vector3(width * 1.03f, thickness, width * 1.03f);
-        back.transform.localPosition = new Vector3(0f, -thickness * 0.55f, 0f);
-        back.GetComponent<MeshRenderer>().sharedMaterial =
-            new Material(shader) { color = new Color(0.95f, 0.95f, 0.95f) };
-        return root;
+        var figure = new GameObject("Figure3D");
+        figure.AddComponent<MeshFilter>().sharedMesh = MakeMesh(height, n, width, width * popOut, feet);
+        figure.AddComponent<MeshRenderer>().sharedMaterial =
+            new Material(Resources.Load<Shader>("ScanTo3DPicture")) { mainTexture = picture };
+        return figure;
     }
 
     void RemoveCurrent()
     {
         if (!current) return;
         Destroy(current.GetComponent<MeshFilter>().sharedMesh);
-        foreach (MeshRenderer r in current.GetComponentsInChildren<MeshRenderer>(true))
-        {
-            if (r.sharedMaterial.mainTexture) Destroy(r.sharedMaterial.mainTexture);
-            Destroy(r.sharedMaterial);
-        }
+        Material material = current.GetComponent<MeshRenderer>().sharedMaterial;
+        Destroy(material.mainTexture);
+        Destroy(material);
         Destroy(current);
         current = null;
     }
 
     // Rounded heights from the subjects found by Apple Vision. Null if there are none.
+    // Also makes everything around the subjects see-through in the picture.
     float[] SubjectHeights(Texture2D picture, int n)
     {
         int w = picture.width, h = picture.height;
@@ -170,35 +222,48 @@ public class ImageTo3D : MonoBehaviour
         {
             int x = i * (w - 1) / (n - 1);
             int y = (h - 1) - j * (h - 1) / (n - 1);   // the mask starts at the top row
-            bool subject = mask[y * w + x] > 127;
+            bool edge = i == 0 || j == 0 || i == n - 1 || j == n - 1;
+            bool subject = !edge && mask[y * w + x] > 127;
             distance[j * n + i] = subject ? 1e6f : 0f;
             if (subject) inside++;
         }
         float share = inside / (float)(n * n);
         if (share < 0.01f || share > 0.95f) return null;
 
+        Color32[] pixels = picture.GetPixels32();   // bottom row first
+        for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+            pixels[y * w + x].a = mask[(h - 1 - y) * w + x];
+        picture.SetPixels32(pixels);
+        picture.Apply(true);
+
         DistanceToEdge(distance, n);
 
         // Round shape: rises quickly at the outline, then becomes flat, so faces are not distorted
         float radius = Mathf.Max(2f, roundness * n);
-        for (int k = 0; k < distance.Length; k++)
+        var height = new float[n * n];
+        for (int k = 0; k < height.Length; k++)
         {
             float d = 1f - Mathf.Clamp01(distance[k] / radius);
-            distance[k] = Mathf.Sqrt(1f - d * d);
+            height[k] = Mathf.Sqrt(1f - d * d);
         }
-        return Blur(Blur(distance, n, 2), n, 2);
+        height = Blur(Blur(height, n, 2), n, 2);
+
+        // Front and back must meet at the outline
+        for (int k = 0; k < height.Length; k++) height[k] *= Mathf.Clamp01(distance[k] / 2.5f);
+        return height;
     }
 
-    // If no subject is found: a low, very smooth relief from the brightness
-    static float[] SoftHeights(Texture2D picture, int n)
+    // If no subject is found: the whole picture becomes a thin standing board
+    static float[] BoardHeights(int n)
     {
         var height = new float[n * n];
         for (int j = 0; j < n; j++)
         for (int i = 0; i < n; i++)
-            height[j * n + i] = 0.35f * picture.GetPixelBilinear((i + 0.5f) / n, (j + 0.5f) / n).grayscale;
-
-        int radius = Mathf.Max(2, n / 40);
-        for (int pass = 0; pass < 3; pass++) height = Blur(height, n, radius);
+        {
+            int edge = Mathf.Min(Mathf.Min(i, j), Mathf.Min(n - 1 - i, n - 1 - j));
+            height[j * n + i] = 0.01f + 0.14f * Mathf.Clamp01(edge / 3f);
+        }
         return height;
     }
 
@@ -250,33 +315,40 @@ public class ImageTo3D : MonoBehaviour
         return result;
     }
 
-    // x = right, z = top of the picture, y = out of the picture
-    static Mesh MakeMesh(float[] height, int n, float width, float maxHeight)
+    // Front and back of the figure. x = right, z = up along the figure, y = front.
+    static Mesh MakeMesh(float[] height, int n, float width, float maxHeight, Vector3 feet)
     {
-        var verts = new Vector3[n * n];
-        var uvs = new Vector2[n * n];
-        var tris = new int[(n - 1) * (n - 1) * 6];
-
+        int count = n * n;
+        var verts = new Vector3[count * 2];
+        var uvs = new Vector2[count * 2];
         for (int j = 0; j < n; j++)
         for (int i = 0; i < n; i++)
         {
             int k = j * n + i;
             float u = i / (float)(n - 1), v = j / (float)(n - 1);
-            bool edge = i == 0 || j == 0 || i == n - 1 || j == n - 1;
-            verts[k] = new Vector3((u - 0.5f) * width, edge ? 0f : height[k] * maxHeight, (v - 0.5f) * width);
-            uvs[k] = new Vector2(u, v);
+            var p = new Vector3((u - 0.5f) * width, height[k] * maxHeight, (v - 0.5f) * width) - feet;
+            verts[k] = p;
+            verts[count + k] = new Vector3(p.x, -p.y, p.z);
+            uvs[k] = uvs[count + k] = new Vector2(u, v);
         }
 
-        int t = 0;
+        // Only the squares that touch the figure
+        var tris = new List<int>();
         for (int j = 0; j < n - 1; j++)
         for (int i = 0; i < n - 1; i++)
         {
             int a = j * n + i, b = a + 1, c = a + n, d = c + 1;
-            tris[t++] = a; tris[t++] = c; tris[t++] = b;
-            tris[t++] = b; tris[t++] = c; tris[t++] = d;
+            if (height[a] <= 0f && height[b] <= 0f && height[c] <= 0f && height[d] <= 0f) continue;
+            tris.Add(a); tris.Add(c); tris.Add(b);
+            tris.Add(b); tris.Add(c); tris.Add(d);
+            tris.Add(count + a); tris.Add(count + b); tris.Add(count + c);
+            tris.Add(count + b); tris.Add(count + d); tris.Add(count + c);
         }
 
-        var mesh = new Mesh { indexFormat = IndexFormat.UInt32, vertices = verts, uv = uvs, triangles = tris };
+        var mesh = new Mesh { indexFormat = IndexFormat.UInt32 };
+        mesh.SetVertices(verts);
+        mesh.SetUVs(0, uvs);
+        mesh.SetTriangles(tris, 0);
         mesh.RecalculateNormals();
         mesh.RecalculateBounds();
         return mesh;

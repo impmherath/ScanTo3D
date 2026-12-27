@@ -1,4 +1,5 @@
-// Shows the picture in its own colours, with a little shading on curved parts.
+// Shows the figure in its own colours, with a little shading on curved parts.
+// Transparent parts of the picture (outside the figure) are not drawn.
 Shader "ScanTo3D/Picture"
 {
     Properties
@@ -9,7 +10,7 @@ Shader "ScanTo3D/Picture"
     }
     SubShader
     {
-        Tags { "RenderType"="Opaque" "Queue"="Geometry" }
+        Tags { "RenderType"="TransparentCutout" "Queue"="AlphaTest" }
         Cull Off
         Pass
         {
@@ -39,11 +40,15 @@ Shader "ScanTo3D/Picture"
 
             fixed4 frag (v2f i) : SV_Target
             {
-                // Light from the top left of the picture. Flat parts keep their exact colour.
+                fixed4 c = tex2D(_MainTex, i.uv);
+                clip(c.a - 0.5);
+
+                // Light from the top left, the same for front and back. Flat parts keep their exact colour.
+                float3 n = normalize(i.n);
+                n.y = abs(n.y);
                 float3 l = normalize(float3(-0.4, 0.8, 0.5));
-                float shade = 1.0 + _Shade * (dot(normalize(i.n), l) - l.y);
-                fixed4 c = tex2D(_MainTex, i.uv) * _Color;
-                return fixed4(c.rgb * shade, 1);
+                float shade = 1.0 + _Shade * (dot(n, l) - l.y);
+                return fixed4(c.rgb * _Color.rgb * shade, 1);
             }
             ENDHLSL
         }
