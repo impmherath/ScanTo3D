@@ -29,7 +29,11 @@ public class CharacterScanner : MonoBehaviour
 
     public ARRaycastManager raycastManager;
     public Camera arCamera;
-    public GameObject uiRoot;                      // the Canvas with the SCAN button
+    public GameObject uiRoot;
+    public GameObject scanButton;
+    public GameObject closeButton;
+    public ScanFrame scanFrame;
+    // the Canvas with the SCAN button
     [Range(0.5f, 1f)] public float minConfidence = 0.8f;
     public List<Character> characters = new List<Character>();
 
@@ -38,7 +42,30 @@ public class CharacterScanner : MonoBehaviour
     GameObject card;
     TMP_Text titleText, descriptionText;
 
-    void Awake() => MakeCard();
+        void Awake()
+    {
+        MakeCard();
+        card.transform.parent.GetComponent<Canvas>().sortingOrder = -1;   // keep the buttons on top of the card
+        ShowButtons(false);
+    }
+
+    // Connect this to the X button
+    public void OnCloseButton()
+    {
+        if (busy) return;
+        if (current) Destroy(current.gameObject);
+        card.SetActive(false);
+        ShowButtons(false);
+    }
+
+    // Before a scan: SCAN. After a scan: X.
+    void ShowButtons(bool resultShown)
+    {
+        if (scanButton) scanButton.SetActive(!resultShown);
+        if (closeButton) closeButton.SetActive(resultShown);
+        if (scanFrame && resultShown) scanFrame.Hide();
+        if (scanFrame && !resultShown) scanFrame.ShowReady();
+    }
     void OnEnable() => EnhancedTouchSupport.Enable();
     void OnDisable() => EnhancedTouchSupport.Disable();
 
@@ -61,6 +88,9 @@ public class CharacterScanner : MonoBehaviour
         Texture2D screen = ScreenCapture.CaptureScreenshotAsTexture();
         FindPlace(out Vector3 position, out Quaternion facing);
         if (uiRoot) uiRoot.SetActive(true);
+        if (scanButton) scanButton.SetActive(false);
+        if (scanFrame) scanFrame.ShowScanning();
+        yield return new WaitForSeconds(0.8f);   // time to see the scanning line
 
         // 2. Ask the model who it is
         bool ok = Classify(screen, out string label, out float confidence);
@@ -179,6 +209,7 @@ public class CharacterScanner : MonoBehaviour
         titleText.text = title;
         descriptionText.text = description;
         card.SetActive(true);
+        ShowButtons(true);
     }
 
     void MakeCard()
