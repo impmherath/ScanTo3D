@@ -104,6 +104,7 @@ public class CharacterScanner : MonoBehaviour
         else
         {
             current = PlaceModel(found, position, facing);
+            StartCoroutine(PopUp(current));
             ShowCard(found.title, found.description);
         }
         busy = false;
@@ -182,6 +183,41 @@ public class CharacterScanner : MonoBehaviour
 
         holder.SetPositionAndRotation(position, facing);
         return holder;
+    }
+    
+    // The model jumps up from the ground, the phone vibrates and the animation starts.
+    IEnumerator PopUp(Transform model)
+    {
+#if UNITY_IOS && !UNITY_EDITOR
+        Handheld.Vibrate();
+#endif
+        Animation animation = model.GetComponentInChildren<Animation>();
+        if (animation)
+        {
+            foreach (AnimationState state in animation)
+            {
+                state.wrapMode = WrapMode.Loop;   // play again and again
+                animation.Play(state.name);
+                break;
+            }
+        }
+
+        Vector3 ground = model.position;
+        float t = 0f;
+        while (t < 1f && model)
+        {
+            float b = t - 1f;
+            float size = 1f + 2.7f * b * b * b + 1.7f * b * b;   // grows a little too big, then settles
+            model.localScale = Vector3.one * Mathf.Max(size, 0.001f);
+            model.position = ground + Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.06f);
+            yield return null;
+            t += Mathf.Min(Time.deltaTime, 0.03f) / 0.9f;        // takes 0.9 seconds
+        }
+        if (model)
+        {
+            model.localScale = Vector3.one;
+            model.position = ground;
+        }
     }
 
     // One finger turns the model. Two fingers make it bigger or smaller.
