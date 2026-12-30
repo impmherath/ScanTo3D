@@ -33,6 +33,7 @@ public class CharacterScanner : MonoBehaviour
     public GameObject scanButton;
     public GameObject closeButton;
     public ScanFrame scanFrame;
+    public GameObject infoButton;
     // the Canvas with the SCAN button
     [Range(0.5f, 1f)] public float minConfidence = 0.8f;
     public List<Character> characters = new List<Character>();
@@ -63,11 +64,18 @@ public class CharacterScanner : MonoBehaviour
     {
         if (scanButton) scanButton.SetActive(!resultShown);
         if (closeButton) closeButton.SetActive(resultShown);
+        if (infoButton) infoButton.SetActive(resultShown && current);
         if (scanFrame && resultShown) scanFrame.Hide();
         if (scanFrame && !resultShown) scanFrame.ShowReady();
     }
     void OnEnable() => EnhancedTouchSupport.Enable();
     void OnDisable() => EnhancedTouchSupport.Disable();
+    
+    // Connect this to the INFO button: open the card, or close it again
+    public void OnInfoButton()
+    {
+        card.SetActive(!card.activeSelf);
+    }
 
     // Connect this to the SCAN button
     public void OnScanButton()
@@ -244,7 +252,7 @@ public class CharacterScanner : MonoBehaviour
     {
         titleText.text = title;
         descriptionText.text = description;
-        card.SetActive(true);
+        card.SetActive(!current);// 3D model shown: wait for the INFObutton
         ShowButtons(true);
     }
 
@@ -260,10 +268,10 @@ public class CharacterScanner : MonoBehaviour
         card.transform.SetParent(canvas.transform, false);
         card.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.75f);
         var rect = (RectTransform)card.transform;
-        rect.anchorMin = new Vector2(0.05f, 1f);
-        rect.anchorMax = new Vector2(0.95f, 1f);
-        rect.pivot = new Vector2(0.5f, 1f);
-        rect.anchoredPosition = new Vector2(0f, -140f);
+        rect.anchorMin = new Vector2(0.05f, 0f);
+        rect.anchorMax = new Vector2(0.95f, 0f);
+        rect.pivot = new Vector2(0.5f, 0f);
+        rect.anchoredPosition = new Vector2(0f, 330f);
         rect.sizeDelta = Vector2.zero;
 
         var layout = card.GetComponent<VerticalLayoutGroup>();
