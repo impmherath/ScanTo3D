@@ -23,6 +23,7 @@ public class CharacterScanner : MonoBehaviour
         public GameObject model;                   // the 3D model
         public string title;
         [TextArea(3, 8)] public string description;
+        public List<InfoPage> pages = new List<InfoPage>();   // the tabs on the big card
         [Range(0.03f, 1f)] public float height = 0.15f;   // height in metres
         public Vector3 rotation;                   // only if the model faces the wrong way
     }
@@ -40,6 +41,8 @@ public class CharacterScanner : MonoBehaviour
 
     Transform current;
     bool busy;
+    InfoCard infoCard;
+    Character shown;
     GameObject card;
     TMP_Text titleText, descriptionText;
 
@@ -54,6 +57,7 @@ public class CharacterScanner : MonoBehaviour
     public void OnCloseButton()
     {
         if (busy) return;
+        if (infoCard && infoCard.IsOpen) { OnInfoButton(); return; }   // X closes the card first
         if (current) Destroy(current.gameObject);
         card.SetActive(false);
         ShowButtons(false);
@@ -74,7 +78,15 @@ public class CharacterScanner : MonoBehaviour
     // Connect this to the INFO button: open the card, or close it again
     public void OnInfoButton()
     {
-        card.SetActive(!card.activeSelf);
+                CornerView view = current ? current.GetComponent<CornerView>() : null;
+        if (!view) return;   // the model is still jumping
+        if (!infoCard) infoCard = new GameObject("InfoCard").AddComponent<InfoCard>();
+
+        bool open = !infoCard.IsOpen;
+        if (open) infoCard.Open(shown.title, shown.pages);
+        else infoCard.Close();
+        view.Show(open);
+        infoButton.GetComponentInChildren<TMP_Text>().text = open ? "CLOSE" : "INFO";
     }
 
     // Connect this to the SCAN button
@@ -113,6 +125,7 @@ public class CharacterScanner : MonoBehaviour
         {
             current = PlaceModel(found, position, facing);
             StartCoroutine(PopUp(current));
+            shown = found;
             ShowCard(found.title, found.description);
         }
         busy = false;
@@ -225,6 +238,7 @@ public class CharacterScanner : MonoBehaviour
         {
             model.localScale = Vector3.one;
             model.position = ground;
+            model.gameObject.AddComponent<CornerView>().Setup(arCamera);
         }
     }
 
@@ -233,6 +247,7 @@ public class CharacterScanner : MonoBehaviour
     {
         if (!current) return;
         var touches = Touch.activeTouches;
+        if (infoCard && infoCard.IsOpen && (touches.Count > 1 || touches.Count == 1 && touches[0].startScreenPosition.y < Screen.height * 0.66f)) return;   // this finger is on the card
         if (touches.Count == 1)
         {
             current.Rotate(Vector3.up, -touches[0].delta.x * 0.3f, Space.World);

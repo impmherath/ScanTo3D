@@ -270,6 +270,7 @@ GameObject:
   - component: {fileID: 9343969}
   - component: {fileID: 9343968}
   - component: {fileID: 9343967}
+  - component: {fileID: 9343970}
   m_Layer: 5
   m_Name: CloseButton
   m_TagString: Untagged
@@ -392,6 +393,21 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 9343965}
   m_CullTransparentMesh: 1
+--- !u!114 &9343970
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9343965}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5876b879e961444daad40bfb63330ee, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NiceBox
+  color: {r: 0.3, g: 0.85, b: 1, a: 1}
+  corner: 75
+  slideFrom: 0
 --- !u!1 &38454075
 GameObject:
   m_ObjectHideFlags: 0
@@ -702,6 +718,7 @@ GameObject:
   - component: {fileID: 391478887}
   - component: {fileID: 391478886}
   - component: {fileID: 391478885}
+  - component: {fileID: 391478888}
   m_Layer: 5
   m_Name: Button
   m_TagString: Untagged
@@ -824,6 +841,21 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 391478883}
   m_CullTransparentMesh: 1
+--- !u!114 &391478888
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 391478883}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5876b879e961444daad40bfb63330ee, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NiceBox
+  color: {r: 0.3, g: 0.85, b: 1, a: 1}
+  corner: 75
+  slideFrom: 0
 --- !u!1 &757058670
 GameObject:
   m_ObjectHideFlags: 0
@@ -1027,6 +1059,7 @@ GameObject:
   - component: {fileID: 1078614397}
   - component: {fileID: 1078614396}
   - component: {fileID: 1078614395}
+  - component: {fileID: 1078614399}
   m_Layer: 5
   m_Name: InfoButton
   m_TagString: Untagged
@@ -1149,6 +1182,21 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 200}
   m_SizeDelta: {x: 400, y: 150}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1078614399
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1078614394}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5876b879e961444daad40bfb63330ee, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NiceBox
+  color: {r: 0.3, g: 0.85, b: 1, a: 1}
+  corner: 75
+  slideFrom: 0
 --- !u!1 &1472290188
 GameObject:
   m_ObjectHideFlags: 0
@@ -1436,7 +1484,37 @@ MonoBehaviour:
   - label: stitch
     model: {fileID: 8128668236925612103, guid: 3cc4cc852873b4614ba942bb2c4749e7, type: 3}
     title: Stitch
-    description: A small blue alien from Lilo & Stitch (2002). He was made in a lab as Experiment 626. On Earth he meets Lilo and learns what family means.
+    description: 
+    pages:
+    - tab: ABOUT
+      text: 'Stitch is a small blue alien from the Disney movie Lilo & Stitch.
+
+
+        A scientist called Jumba made him in a lab. His first name was Experiment 626, and he was made to break things.
+
+
+        He escapes to Hawaii, where a girl called Lilo adopts him. She thinks he is a dog!'
+    - tab: FACTS
+      text: "\u2022 He is very strong. He can lift things 3,000 times his own weight.\n\n\u2022 He cannot swim. His body is too heavy, so he sinks.\n\n\u2022 He can hide two extra arms inside his body.\n\n\u2022 He can walk on walls and ceilings.\n\n\u2022 He learns to like the music of Elvis Presley."
+    - tab: MOVIE
+      text: 'Name: Lilo & Stitch
+
+        Year: 2002
+
+        Studio: Disney
+
+        Place: Kauai, Hawaii
+
+        Directors: Chris Sanders and Dean DeBlois
+
+
+        Chris Sanders is also the voice of Stitch.
+
+
+        The movie is about "ohana", the Hawaiian word for family.
+
+
+        A new version with real actors came out in 2025.'
     height: 0.2
     rotation: {x: 0, y: 0, z: 0}
 --- !u!4 &1757070701
