@@ -1517,6 +1517,25 @@ MonoBehaviour:
         A new version with real actors came out in 2025.'
     height: 0.2
     rotation: {x: 0, y: 0, z: 0}
+  - label: garfield
+    model: {fileID: 8128668236925612103, guid: 75d8fad1f0ceb4e20aeb32e511d1c6c6, type: 3}
+    title: Garfield
+    description: 
+    pages:
+    - tab: ABOUT
+      text: Garfield is a lazy orange cat who loves food and sleep. He lives with his owner Jon Arbuckle and a happy dog called Odie. Jim Davis created him, and his first comic came out on 19 June 1978.
+    - tab: FACTS
+      text: 'His favourite food is lasagna.
+
+        He hates Mondays.
+
+        His teddy bear is called Pooky.
+
+        He loves to push Odie off the table.'
+    - tab: MOVIE
+      text: 'Garfield: The Movie came out in 2004, with Bill Murray as his voice. The Garfield Movie came out in 2024, with Chris Pratt as his voice.'
+    height: 0.2
+    rotation: {x: 0, y: 0, z: 0}
 --- !u!4 &1757070701
 Transform:
   m_ObjectHideFlags: 0
